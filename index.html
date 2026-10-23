@@ -1172,16 +1172,24 @@
             })();
 
             // 下拉選項
-            const distinct = (pick, vf, tf) => { const m = new Map(); for (const r of rows) if (pick(r) && !m.has(vf(r))) m.set(vf(r), tf(r)); return [...m].map(([v, t]) => ({ v, t })); };
-            const planOpts = distinct(r => r.planCode, r => r.planCode, r => `${r.planCode} ${r.planName}`);
-            const brOpts = distinct(r => r.branchCode, r => r.branchName, r => r.branchName);
-            const l1Opts = distinct(r => r.l1Code, r => r.l1Code, r => `${r.l1Code} ${r.l1Name}`);
-            const l2Opts = distinct(r => r.l2Code, r => r.l2Code, r => `${r.l2Code} ${r.l2Name}`);
+            // 下拉有隸屬關係（計畫→分支→一級→二級）：下層只列出符合上層選擇的值；
+            // 上層一改、下層原選項若已不在清單就清掉，否則畫面顯示「全部」卻仍暗中過濾。
+            const F = _unitFilter;
+            const upKeys = [['plan', 'planCode'], ['branch', 'branchName'], ['l1', 'l1Code'], ['l2', 'l2Code']];
+            const passUp = (r, k) => { for (const [u, f] of upKeys) { if (u === k) return true; if (F[u] && r[f] !== F[u]) return false; } return true; };
+            const distinct = (k, pick, vf, tf) => {
+                const m = new Map(); for (const r of rows) if (pick(r) && passUp(r, k) && !m.has(vf(r))) m.set(vf(r), tf(r));
+                if (F[k] && !m.has(F[k])) F[k] = '';
+                return [...m].map(([v, t]) => ({ v, t }));
+            };
+            const planOpts = distinct('plan', r => r.planCode, r => r.planCode, r => `${r.planCode} ${r.planName}`);
+            const brOpts = distinct('branch', r => r.branchCode, r => r.branchName, r => r.branchName);
+            const l1Opts = distinct('l1', r => r.l1Code, r => r.l1Code, r => `${r.l1Code} ${r.l1Name}`);
+            const l2Opts = distinct('l2', r => r.l2Code, r => r.l2Code, r => `${r.l2Code} ${r.l2Name}`);
             const mOrder = ['事實（名稱＋金額）', '事實（金額命中）', '事實（單句加總）', '事實（多句加總）', '事實（合併數）', '推論（別名歸戶）', '推論（順序界限）', '推論（人數歸戶）', '待確認（區間多科目）', '無文字支持', '未歸戶（待人工歸戶）'];
             const mCount = {};
             for (const r of rows) { const k = _matchMethod(r); if (k) mCount[k] = (mCount[k] || 0) + 1; }
             const methodOpts = mOrder.filter(k => mCount[k]).map(k => ({ v: k, t: `${k}（${mCount[k]}）` }));
-            const F = _unitFilter;
             const selHTML = (k, label, opts, cur) => `<label style="margin-right:14px;white-space:nowrap;">${label}：<select onchange="_onUnitFilter('${k}',this.value)" style="padding:6px;border:1px solid #ccc;border-radius:4px;max-width:260px;"><option value="">全部</option>${opts.map(o => `<option value="${escapeHtml(o.v)}"${o.v === cur ? ' selected' : ''}>${escapeHtml(o.t)}</option>`).join('')}</select></label>`;
             const searchHTML = `<label style="margin-right:14px;white-space:nowrap;">編列說明搜尋：<input type="text" value="${escapeHtml(F.q)}" placeholder="輸入關鍵字後按 Enter" oninput="_unitFilter.q=this.value.trim()" onchange="_renderUnitPlan(_unitRows)" style="padding:6px;border:1px solid #ccc;border-radius:4px;width:220px;"></label>`;
             const clearHTML = (F.plan || F.branch || F.l1 || F.l2 || F.q || F.method) ? `<button type="button" class="btn-secondary" onclick="Object.keys(_unitFilter).forEach(k=>_unitFilter[k]='');_renderUnitPlan(_unitRows);" title="清除全部條件" style="padding:6px 12px;">清除</button>` : '';
