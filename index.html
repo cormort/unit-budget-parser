@@ -982,7 +982,7 @@
             try {
                 const data = _unitData || new Uint8Array(await files[0].arrayBuffer());
                 _unitData = data;   // 記住資料，切換機關規則時可直接重解析（傳給 worker 是結構化複製，destroy 後快取仍可用）
-                task = pdfjsLib.getDocument({ data });
+                task = pdfjsLib.getDocument({ data, isEvalSupported: false });
                 const pdf = await task.promise;
                 const out = await parseUnitDoc(pdf, (i, n) => { if (!stale()) show(el.st, `正在處理第 ${i} / ${n} 頁...`); });
                 if (stale()) return;
